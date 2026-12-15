@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>DemoScope · Multi-Task MetaWorld Inspector</title>
+  <link rel="stylesheet" href="/base-style.css">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="mast">
+  <div class="brand"><i class="brandmark" aria-hidden="true"><b></b><b></b><b></b></i>DemoScope</div>
+  <span class="divider"></span>
+  <span class="mast-sub">Multi-Task MetaWorld · Entity-Tokenized ActionDiT</span>
+  <div class="mast-actions">
+    <button id="syncBtn" class="mast-button" type="button" title="Pull latest reports and rankings from server">Sync server</button>
+    <button id="details" class="mast-button" type="button">Run details</button>
+  </div>
+</header>
+
+<main>
+  <nav class="section-nav" aria-label="Workspace sections">
+    <a href="#inspector" data-section="inspector">Influence Function Inspector</a>
+    <a href="#base-policy-rollout" data-section="base-policy-rollout" aria-current="page">Base Policy Rollout</a>
+    <a href="#mix-policy-rollout" data-section="mix-policy-rollout">Mix Policy Rollout</a>
+  </nav>
+
+  <!-- ==================== 1. INFLUENCE FUNCTION INSPECTOR ==================== -->
+  <section id="inspector" class="workspace-section" aria-labelledby="inspector-heading" hidden>
+    <div class="heading">
+      <div>
+        <h1 id="inspector-heading">Influence Function Inspector</h1>
+        <p id="context">Loading multi-task DataMIL rankings…</p>
+      </div>
+    </div>
+
+    <section class="selectors mt-inspector-selectors" aria-label="Influence run selection">
+      <label>Basket<select id="inf-basket"></select></label>
+      <div>
+        <label for="inf-proxy">Proxy target</label>
+        <button class="info" id="inf-proxy-info" type="button" aria-haspopup="dialog" aria-label="About overall vs per-proxy-task influence">i</button>
+        <select id="inf-proxy"></select>
+      </div>
+      <label>Selection budget<select id="inf-budget"></select></label>
+      <label>Pool focus
+        <select id="inf-scope">
+          <option value="all">All 50 source tasks</option>
+          <option value="target">Target-basket tasks only</option>
+          <option value="other">Non-target tasks only</option>
+        </select>
+      </label>
+    </section>
+
+    <div id="inf-notice" class="mt-notice" role="status" hidden></div>
+    <div id="error" role="alert" hidden></div>
+
+    <div class="workspace has-task" id="inspector-workspace">
+      <aside class="panel library">
+        <div class="lib-head">
+          <h2>Demonstrations</h2>
+          <span class="count" id="count">0</span>
+        </div>
+        <div class="filters">
+          <select id="taskFilter" aria-label="Source task"></select>
+          <input id="search" type="search" aria-label="Search demonstration ID or filename" placeholder="Find ID or file">
+          <select id="quality" aria-label="Dataset label filter">
+            <option value="">All labels</option>
+          </select>
+        </div>
+        <div class="table-head has-task" id="demo-table-head">
+          <span>Rank</span><span>Demo ID</span><span>Label</span><span>Source task</span>
+        </div>
+        <div id="rows" class="rows" aria-label="Ranked demonstrations"></div>
+        <div id="pages" hidden>
+          <span id="shown" aria-live="polite"></span>
+          <button id="more" type="button">Show more</button>
+        </div>
+      </aside>
+
+      <section class="inspection" aria-label="Selected demonstration">
+        <div class="episode-heading">
+          <h2 id="title">Select a demonstration</h2>
+          <span id="badge" hidden></span>
+        </div>
+
+        <div class="views inspection-views">
+          <section class="panel distribution" id="influence-distribution" aria-labelledby="distribution-title">
+            <div class="distribution-heading">
+              <h3 id="distribution-title">Influence distribution</h3>
+              <div class="distribution-actions">
+                <select id="influence-scale" aria-label="Influence score scale">
+                  <option value="signed-log">Signed log</option>
+                  <option value="linear">Original numbers</option>
+                </select>
+                <button id="clearBin" type="button" hidden>Clear range</button>
+              </div>
+            </div>
+            <div id="bars" role="group" aria-label="Filter demonstrations by score range"></div>
+            <div class="hist-axis">
+              <span id="minScore"></span>
+              <span id="histMetric"></span>
+              <span id="maxScore"></span>
+            </div>
+            <p id="binStatus" aria-live="polite">Choose a bar to inspect its demos.</p>
+          </section>
+
+          <div class="readouts panel">
+            <div>
+              <span>Selection rank</span>
+              <strong id="rank">—</strong>
+            </div>
+            <div>
+              <span id="scoreLabel">Metagradient</span>
+              <strong id="score">—</strong>
+              <small id="coverage"></small>
+            </div>
+            <div>
+              <span>Pool role &amp; outcome</span>
+              <strong id="roleOutcome">—</strong>
+              <small id="fileHint"></small>
+            </div>
+            <div>
+              <span>Control steps</span>
+              <strong id="steps">—</strong>
+            </div>
+          </div>
+
+          <section class="panel mt-task-strip" id="inf-task-strip" aria-labelledby="task-strip-title">
+            <div class="pane-head">
+              <h3 id="task-strip-title">Top source tasks in active view</h3>
+              <span id="inf-task-strip-meta">Click a task to filter</span>
+            </div>
+            <div id="inf-task-bars" class="mt-task-bars"></div>
+          </section>
+
+          <section class="panel viewport">
+            <div class="pane-head">
+              <h3>Camera replay</h3>
+              <span id="camera">Reconstructed corner view · 10 fps</span>
+            </div>
+            <div class="camera-stage">
+              <video id="video" muted playsinline preload="auto" aria-label="Selected demonstration replay"></video>
+              <img id="frameImg" alt="Selected demonstration camera replay" hidden>
+              <span id="videoMessage" class="stage-message" hidden></span>
+            </div>
+          </section>
+
+          <section class="panel viewport">
+            <div class="pane-head">
+              <h3>End-effector trajectory</h3>
+              <select id="projection" aria-label="Trajectory projection">
+                <option value="3d">Orbit 3D</option>
+                <option value="xy">XY plane</option>
+                <option value="xz">XZ plane</option>
+                <option value="yz">YZ plane</option>
+              </select>
+            </div>
+            <div class="plot-stage">
+              <canvas id="traj" aria-label="End-effector trajectory and current position"></canvas>
+            </div>
+          </section>
+        </div>
+
+        <section class="panel timeline">
+          <div class="pane-head">
+            <h3>Replay timeline</h3>
+            <span id="frame">Step —</span>
+          </div>
+          <div class="transport">
+            <button id="play" class="play" type="button" aria-label="Play replay">▶</button>
+            <button id="back" type="button" title="Previous control step" aria-label="Previous control step">‹</button>
+            <button id="next" type="button" title="Next control step" aria-label="Next control step">›</button>
+            <span class="mono" id="time">0.00 s</span>
+            <input type="range" id="scrub" min="0" max="1" value="0" aria-label="Replay control step">
+            <select id="rate" aria-label="Playback speed">
+              <option>0.25×</option>
+              <option>0.5×</option>
+              <option selected>1×</option>
+              <option>2×</option>
+            </select>
+          </div>
+          <div class="signal-head">
+            <h4>End-effector position</h4>
+            <div class="legend">
+              <span class="x">X</span><span class="y">Y</span><span class="z">Z</span>
+              <small>meters</small>
+            </div>
+          </div>
+          <canvas id="signal" aria-label="X, Y and Z position by control step"></canvas>
+        </section>
+      </section>
+    </div>
+  </section>
+
+  <!-- ==================== 2. BASE POLICY ROLLOUT ==================== -->
+  <section id="base-policy-rollout" class="workspace-section" aria-labelledby="base-heading">
+    <div class="heading">
+      <div>
+        <h1 id="base-heading">Base Policy Rollout</h1>
+        <p id="base-subtitle">ActionDiT 2×2 Baselines (75 demos/task) &amp; Scarce 5-Demo Base · 6 MetaWorld Baskets · 50 rollouts/task</p>
+      </div>
+    </div>
+
+    <div id="base-status" class="mt-notice" role="status" hidden></div>
+
+    <section class="selectors mt-base-selectors" aria-label="Base policy rollout filters">
+      <label>Task similarity
+        <select id="base-group">
+          <option value="all">All baskets</option>
+          <option value="similar">Similar (S1 / S2 / S3)</option>
+          <option value="dissimilar">Dissimilar (D1 / D2 / MT10)</option>
+        </select>
+      </label>
+      <label>Basket size
+        <select id="base-size">
+          <option value="all">All sizes (3 / 6 / 10 / 12)</option>
+          <option value="small">Small (3 tasks)</option>
+          <option value="medium">Medium (6 tasks)</option>
+          <option value="mt10">MT10 (10 tasks)</option>
+          <option value="large">Large (12 tasks)</option>
+        </select>
+      </label>
+      <label>Checkpoint rule
+        <select id="base-rule">
+          <option value="peak">Peak checkpoint SR</option>
+          <option value="val">Val-MSE-selected SR</option>
+          <option value="stage">Inspect checkpoint</option>
+        </select>
+      </label>
+      <label id="base-stage-label" hidden>Checkpoint stage
+        <select id="base-stage">
+          <option value="0">Early (2k / 8k / 16k)</option>
+          <option value="1">Mid (4k / 16k / 32k)</option>
+          <option value="2" selected>Late (8k / 32k / 64k)</option>
+        </select>
+      </label>
+      <label>Per-task breakdown
+        <select id="base-basket"></select>
+      </label>
+    </section>
+
+    <div class="mt-kpi-grid" id="base-kpis"></div>
+
+    <section class="panel mix-overview mt-table-panel" aria-labelledby="base-matrix-heading">
+      <div class="pane-head">
+        <h2 id="base-matrix-heading">Multi-Basket ActionDiT Baseline Summary</h2>
+        <span id="base-matrix-meta">Click any basket row to focus per-task breakdown below</span>
+      </div>
+      <div class="mix-comparison-table">
+        <table class="mt-data-table">
+          <thead>
+            <tr>
+              <th scope="col">Basket</th>
+              <th scope="col">Group · Size</th>
+              <th scope="col">Target-Only (5 demos)</th>
+              <th scope="col">Target Demos (75)</th>
+              <th scope="col">Target Mixed (75+80)</th>
+              <th scope="col">Co-Train Clean (MT50)</th>
+              <th scope="col">Co-Train Mixed (MT50)</th>
+              <th scope="col">Quality Gap</th>
+            </tr>
+          </thead>
+          <tbody id="base-matrix-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="coverage-charts mt-charts-gap" id="base-curves-wrap">
+      <section class="panel coverage-chart">
+        <div class="pane-head">
+          <h2 id="base-sr-curve-title">Checkpoint Rollout SR Curve</h2>
+          <span id="base-sr-curve-meta">Success rate vs. training step</span>
+        </div>
+        <canvas id="base-sr-canvas" class="mt-chart-canvas" role="img" aria-label="Rollout success rate by checkpoint step"></canvas>
+        <div id="base-curve-legend" class="coverage-legend mt-chart-legend"></div>
+      </section>
+      <section class="panel coverage-chart">
+        <div class="pane-head">
+          <h2 id="base-val-curve-title">Held-Out Validation MSE Curve</h2>
+          <span>Untouched val demos · lower is better</span>
+        </div>
+        <canvas id="base-val-canvas" class="mt-chart-canvas" role="img" aria-label="Validation MSE by checkpoint step"></canvas>
+        <p id="base-curve-note" class="chart-note">Select a basket to compare target-only vs. MT50 co-train checkpoints across steps.</p>
+      </section>
+    </div>
+
+    <div id="base-pertask-container"></div>
+  </section>
+
+  <!-- ==================== 3. MIX POLICY ROLLOUT ==================== -->
+  <section id="mix-policy-rollout" class="workspace-section" aria-labelledby="mix-heading" hidden>
+    <div class="heading">
+      <div>
+        <h1 id="mix-heading">Mix Policy Rollout</h1>
+        <p id="mix-subtitle">Co-Training Comparison: All-Data vs. Random-825 vs. DataMIL Top-K (v1 &amp; v2) · 5 scarce target demos/task</p>
+      </div>
+    </div>
+
+    <div id="mix-status" class="mt-notice" role="status" hidden></div>
+
+    <section class="selectors mt-mix-selectors" aria-label="Mix policy rollout filters">
+      <label>Basket
+        <select id="mix-basket"></select>
+      </label>
+      <label>Top-K data budget
+        <select id="mix-budget">
+          <option value="412">Top 412 (0.5K)</option>
+          <option value="825" selected>Top 825 (1.0K)</option>
+          <option value="1238">Top 1,238 (1.5K)</option>
+          <option value="1650">Top 1,650 (2.0K)</option>
+          <option value="all">All budgets (412–1,650)</option>
+        </select>
+      </label>
+      <label>DataMIL Stage-2 version
+        <select id="mix-version">
+          <option value="both" selected>Compare v1 vs v2</option>
+          <option value="v2">v2 (trajectory_uniform · anchor 0.10)</option>
+          <option value="v1">v1 (transition_uniform · anchor 0.25)</option>
+        </select>
+      </label>
+      <label>Checkpoint rule
+        <select id="mix-rule">
+          <option value="peak" selected>Peak checkpoint SR</option>
+          <option value="val">Val-MSE-selected SR</option>
+          <option value="8000">Step 8k (2k for target-5)</option>
+          <option value="16000">Step 16k (4k for target-5)</option>
+          <option value="32000">Step 32k (8k for target-5)</option>
+        </select>
+      </label>
+    </section>
+
+    <section class="panel mix-overview mt-table-panel" id="mix-overview-panel" aria-labelledby="mix-overview-title">
+      <div class="pane-head">
+        <h2 id="mix-overview-title">Co-Training Comparison</h2>
+        <span id="mix-overview-meta"></span>
+      </div>
+      <p id="mix-overview-note" class="mix-comparison-note"></p>
+      <div class="mix-comparison-table">
+        <table class="mt-data-table">
+          <thead id="mix-overview-head"></thead>
+          <tbody id="mix-overview-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="coverage-charts mt-charts-gap" id="mix-charts-wrap">
+      <section class="panel coverage-chart">
+        <div class="pane-head">
+          <h2 id="mix-sweep-title">Success Rate vs. Top-K Budget</h2>
+          <span id="mix-sweep-meta">DataMIL v1 vs v2 across K = 412, 825, 1238, 1650</span>
+        </div>
+        <canvas id="mix-sweep-canvas" class="mt-chart-canvas" role="img" aria-label="Success rate across Top-K selection budgets"></canvas>
+        <div id="mix-sweep-legend" class="coverage-legend mt-chart-legend"></div>
+      </section>
+      <section class="panel coverage-chart">
+        <div class="pane-head">
+          <h2 id="mix-comp-title">Selected Top-K Source Composition</h2>
+          <span>Target demos · Other-task demos · Autonomous</span>
+        </div>
+        <canvas id="mix-comp-canvas" class="mt-chart-canvas" role="img" aria-label="Source trajectory composition across Top-K budgets"></canvas>
+        <div class="coverage-legend mt-chart-legend">
+          <span class="coverage-key"><i style="background:#17694d"></i>Target-task demos</span>
+          <span class="coverage-key"><i style="background:#317ba7"></i>Other-task demos</span>
+          <span class="coverage-key"><i style="background:#de7e26"></i>Autonomous (mixed/failed)</span>
+        </div>
+      </section>
+    </div>
+
+    <div id="mix-pertask-container"></div>
+  </section>
+</main>
+
+<dialog id="dialog">
+  <div class="lib-head">
+    <h2 id="dialogTitle">Run details</h2>
+    <button id="close" type="button" aria-label="Close details">×</button>
+  </div>
+  <dl id="metadata"></dl>
+</dialog>
+
+<script src="/plots.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

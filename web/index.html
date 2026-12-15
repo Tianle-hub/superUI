@@ -1,0 +1,1155 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DemoScope · Unified Demonstration &amp; Multi-Task Inspector</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/multitask.css"><link rel="stylesheet" href="/behavior-graph.css"></head>
+<body>
+<header class="mast"><div class="brand"><i class="brandmark" aria-hidden="true"><b></b><b></b><b></b></i>DemoScope</div><span class="divider"></span><span class="mast-sub">Replay &amp; Multi-Task workspace</span><div class="mast-actions"><button id="syncBtn" class="mast-button" type="button" title="Pull latest reports and rankings from server" hidden>Sync server</button><button id="details" class="mast-button" type="button">Run details</button></div></header>
+<main>
+<nav class="section-nav" aria-label="Workspace sections">
+  <a href="#inspector" data-section="inspector" aria-current="page">Influence Function Inspector</a>
+  <a href="#distribution-coverage" data-section="distribution-coverage">Data Distribution Coverage Check</a>
+  <a href="#base-policy-rollout" data-section="base-policy-rollout">Base Policy Rollout</a>
+  <a href="#mix-policy-rollout" data-section="mix-policy-rollout">Mix Policy Rollout</a>
+  <a href="#behavior-graph" data-section="behavior-graph">Behavior Graph</a>
+  <a href="#film-visualization" data-section="film-visualization">FiLM Visualization</a>
+</nav>
+<section id="inspector" class="workspace-section" aria-labelledby="inspector-heading">
+<div class="heading"><div><h1 id="inspector-heading">Influence Function Inspector</h1><p id="context">Loading experiment results…</p><p id="mt-context" hidden>Loading multi-task DataMIL rankings…</p><div id="inspector-datasets" class="mix-datasets" role="group" aria-label="Influence inspector benchmark"><button type="button" value="single" aria-pressed="true" aria-controls="orig-inspector-body">Single-Task (AlphaBot2 abc-v1 · Square MH · Pick-place-wall · Door-open · Toy Push)</button><button type="button" value="multitask" aria-pressed="false" aria-controls="mt-inspector-body">MetaWorld · Multi-Task (16 Baskets + MT10)</button></div></div></div>
+<div id="orig-inspector-body">
+<section class="selectors inspector-selectors" aria-label="Run selection">
+  <label>Environment<select id="env"></select></label>
+  <label>Dataset<select id="dataset"></select></label>
+  <div>
+    <label for="method">Method</label>
+    <button class="info" id="influence-method-info" type="button" aria-haspopup="dialog" aria-label="How this influence ranking was computed" hidden>i</button>
+    <select id="method"></select>
+  </div>
+  <label>Run<select id="seed"></select></label>
+  <label>Selection budget<select id="budget"></select></label>
+</section>
+<div id="error" role="alert" hidden></div>
+<div class="workspace" id="inspector-workspace">
+<aside class="panel library"><div class="lib-head"><h2>Demonstrations</h2><span class="count" id="count">0</span></div>
+<div class="filters"><select id="taskFilter" aria-label="Source task" hidden></select><input id="search" type="search" aria-label="Search demonstration ID" placeholder="Find demo ID"><select id="quality" aria-label="Dataset label filter"><option>All labels</option></select></div>
+<div class="table-head" id="demo-table-head"><span>Rank</span><span>Demo ID</span><span>Label</span><span id="gap-column" hidden>Gap</span><span id="task-column" hidden>Task</span></div>
+<div id="rows" class="rows" aria-label="Ranked demonstrations"></div>
+<div id="pages" hidden><span id="shown" aria-live="polite"></span><button id="more">Show more</button></div>
+</aside>
+<section class="inspection" aria-label="Selected demonstration">
+<div class="episode-heading"><h2 id="title">Select a demonstration</h2><span id="badge" hidden></span></div>
+<div class="views inspection-views">
+<section class="panel distribution" id="influence-distribution" aria-labelledby="distribution-title">
+  <div class="distribution-heading"><h3 id="distribution-title">Influence distribution</h3>
+    <div class="distribution-actions">
+      <select id="influence-scale" aria-label="Influence score scale">
+        <option value="signed-log">Signed log</option>
+        <option value="linear">Original numbers</option>
+      </select>
+      <button id="clearBin" hidden>Clear range</button>
+    </div></div>
+  <div id="bars" role="group" aria-label="Filter demonstrations by score range"></div>
+  <div class="hist-axis"><span id="minScore"></span><span id="histMetric"></span><span id="maxScore"></span></div>
+  <p id="binStatus" aria-live="polite">Choose a bar to inspect its demos.</p>
+</section>
+<div class="readouts panel">
+<div><span>Selection rank</span><strong id="rank">—</strong></div><div><span id="scoreLabel">Influence utility</span><strong id="score">—</strong><small id="coverage"></small></div><div><span>Sample loss <button class="info" id="lossInfo" aria-label="Sample loss definition">i</button></span><strong id="loss">—</strong></div><div><span>Control steps</span><strong id="steps">—</strong></div>
+</div>
+<section class="panel influence-heatmap" id="influence-heatmap" aria-labelledby="heatmap-title" hidden>
+  <div class="pane-head"><h3 id="heatmap-title">Influence by initial nut pose</h3><span>Signed log color</span></div>
+  <div class="heatmap-scroll">
+    <div class="heatmap-layout">
+      <p class="heatmap-y-title">Initial nut Y (m)</p>
+      <div class="heatmap-y-axis" aria-hidden="true">
+        <div id="heatmap-y-ticks"></div><div id="heatmap-y-gaps"></div>
+      </div>
+      <div class="heatmap-plot">
+        <div id="heatmap-heading-gaps" aria-hidden="true"></div>
+        <div id="heatmap-grid" role="group" aria-label="Mean influence by heading and Y position"></div>
+      </div>
+      <div id="heatmap-heading-ticks" aria-hidden="true"></div>
+      <p class="heatmap-heading-title">Initial nut heading (°)</p>
+    </div>
+  </div>
+  <div class="heatmap-legend">
+    <div class="heatmap-scale">
+      <span id="heatmap-helpful">Helpful</span><span>0</span><span id="heatmap-harmful">Harmful</span>
+    </div>
+    <span><i class="heatmap-empty-key"></i>No demos</span>
+    <span><i class="heatmap-gap-key"></i>Training gap</span>
+  </div>
+  <p id="heatmap-caption"></p>
+  <p id="heatmap-readout" class="chart-note" aria-live="polite"></p>
+</section>
+<section class="panel viewport"><div class="pane-head"><h3>Camera replay</h3><span id="camera">Agent view</span></div><div class="camera-stage"><video id="video" muted playsinline preload="auto" aria-label="Selected demonstration replay"></video><img id="frameImg" alt="Selected demonstration camera replay" hidden><span id="videoMessage" class="stage-message" hidden></span></div></section>
+<section class="panel viewport"><div class="pane-head"><h3>End-effector trajectory</h3><select id="projection" aria-label="Trajectory projection"><option value="3d">Orbit 3D</option><option value="xy">XY plane</option><option value="xz">XZ plane</option><option value="yz">YZ plane</option></select></div><div class="plot-stage"><canvas id="traj" aria-label="End-effector trajectory and current position"></canvas></div></section>
+</div>
+<section class="panel timeline"><div class="pane-head"><h3>Replay timeline</h3><span id="frame">Step —</span></div><div class="transport"><button id="play" class="play" aria-label="Play replay">▶</button><button id="back" title="Previous control step" aria-label="Previous control step">‹</button><button id="next" title="Next control step" aria-label="Next control step">›</button><span class="mono" id="time">0.00 s</span><input type="range" id="scrub" min="0" max="1" value="0" aria-label="Replay control step"><select id="rate" aria-label="Playback speed"><option>0.25×</option><option>0.5×</option><option selected>1×</option><option>2×</option></select></div>
+<div class="signal-head"><h4>End-effector position</h4><div class="legend"><span class="x">X</span><span class="y">Y</span><span class="z">Z</span><small>meters</small></div></div>
+<canvas id="signal" aria-label="X, Y and Z position by control step"></canvas>
+</section>
+</section></div></div>
+<div id="mt-inspector-body" hidden>
+  <section class="selectors mt-inspector-selectors" aria-label="Multi-task influence run selection">
+    <label>Basket<select id="mt-inf-basket"></select></label>
+    <div>
+      <label for="mt-inf-proxy">Proxy target</label>
+      <button class="info" id="mt-inf-proxy-info" type="button" aria-haspopup="dialog" aria-label="About overall vs per-proxy-task influence">i</button>
+      <select id="mt-inf-proxy"></select>
+    </div>
+    <label>Selection budget<select id="mt-inf-budget"></select></label>
+    <label>Pool focus
+      <select id="mt-inf-scope">
+        <option value="all">All 50 source tasks</option>
+        <option value="target">Target-basket tasks only</option>
+        <option value="other">Non-target tasks only</option>
+      </select>
+    </label>
+  </section>
+  <div id="mt-inf-notice" class="mt-notice" role="status" hidden></div>
+  <div id="mt-error" class="mt-error" role="alert" hidden></div>
+  <div class="workspace has-task" id="mt-inspector-workspace">
+    <aside class="panel library">
+      <div class="lib-head"><h2>Demonstrations</h2><span class="count" id="mt-count">0</span></div>
+      <div class="filters">
+        <select id="mt-taskFilter" aria-label="Source task"></select>
+        <input id="mt-search" type="search" aria-label="Search demonstration ID or filename" placeholder="Find ID or file">
+        <select id="mt-quality" aria-label="Dataset label filter"><option value="">All labels</option></select>
+      </div>
+      <div class="table-head has-task" id="mt-demo-table-head"><span>Rank</span><span>Demo ID</span><span>Label</span><span>Source task</span></div>
+      <div id="mt-rows" class="rows" aria-label="Ranked demonstrations"></div>
+      <div id="mt-pages" hidden><span id="mt-shown" aria-live="polite"></span><button id="mt-more" type="button">Show more</button></div>
+    </aside>
+    <section class="inspection" aria-label="Selected multi-task demonstration">
+      <div class="episode-heading"><h2 id="mt-title">Select a demonstration</h2><span id="mt-badge" hidden></span></div>
+      <div class="views inspection-views">
+        <section class="panel distribution" id="mt-influence-distribution" aria-labelledby="mt-distribution-title">
+          <div class="distribution-heading">
+            <h3 id="mt-distribution-title">Influence distribution</h3>
+            <div class="distribution-actions">
+              <select id="mt-influence-scale" aria-label="Influence score scale">
+                <option value="signed-log">Signed log</option>
+                <option value="linear">Original numbers</option>
+              </select>
+              <button id="mt-clearBin" type="button" hidden>Clear range</button>
+            </div>
+          </div>
+          <div id="mt-bars" role="group" aria-label="Filter demonstrations by score range"></div>
+          <div class="hist-axis"><span id="mt-minScore"></span><span id="mt-histMetric"></span><span id="mt-maxScore"></span></div>
+          <p id="mt-binStatus" aria-live="polite">Choose a bar to inspect its demos.</p>
+        </section>
+        <div class="readouts panel">
+          <div><span>Selection rank</span><strong id="mt-rank">—</strong></div>
+          <div><span id="mt-scoreLabel">Metagradient</span><strong id="mt-score">—</strong><small id="mt-coverage"></small></div>
+          <div><span>Pool role &amp; outcome</span><strong id="mt-roleOutcome">—</strong><small id="mt-fileHint"></small></div>
+          <div><span>Control steps</span><strong id="mt-steps">—</strong></div>
+        </div>
+        <section class="panel mt-task-strip" id="mt-inf-task-strip" aria-labelledby="mt-task-strip-title">
+          <div class="pane-head"><h3 id="mt-task-strip-title">Top source tasks in active view</h3><span id="mt-inf-task-strip-meta">Click a task to filter</span></div>
+          <div id="mt-inf-task-bars" class="mt-task-bars"></div>
+        </section>
+        <section class="panel viewport">
+          <div class="pane-head"><h3>Camera replay</h3><span id="mt-camera">Reconstructed corner view · 10 fps</span></div>
+          <div class="camera-stage">
+            <video id="mt-video" muted playsinline preload="auto" aria-label="Selected demonstration replay"></video>
+            <img id="mt-frameImg" alt="Selected demonstration camera replay" hidden>
+            <span id="mt-videoMessage" class="stage-message" hidden></span>
+          </div>
+        </section>
+        <section class="panel viewport">
+          <div class="pane-head">
+            <h3>End-effector trajectory</h3>
+            <select id="mt-projection" aria-label="Trajectory projection">
+              <option value="3d">Orbit 3D</option>
+              <option value="xy">XY plane</option>
+              <option value="xz">XZ plane</option>
+              <option value="yz">YZ plane</option>
+            </select>
+          </div>
+          <div class="plot-stage"><canvas id="mt-traj" aria-label="End-effector trajectory and current position"></canvas></div>
+        </section>
+      </div>
+      <section class="panel timeline">
+        <div class="pane-head"><h3>Replay timeline</h3><span id="mt-frame">Step —</span></div>
+        <div class="transport">
+          <button id="mt-play" class="play" type="button" aria-label="Play replay">▶</button>
+          <button id="mt-back" type="button" title="Previous control step" aria-label="Previous control step">‹</button>
+          <button id="mt-next" type="button" title="Next control step" aria-label="Next control step">›</button>
+          <span class="mono" id="mt-time">0.00 s</span>
+          <input type="range" id="mt-scrub" min="0" max="1" value="0" aria-label="Replay control step">
+          <select id="mt-rate" aria-label="Playback speed">
+            <option>0.25×</option><option>0.5×</option><option selected>1×</option><option>2×</option>
+          </select>
+        </div>
+        <div class="signal-head"><h4>End-effector position</h4><div class="legend"><span class="x">X</span><span class="y">Y</span><span class="z">Z</span><small>meters</small></div></div>
+        <canvas id="mt-signal" aria-label="X, Y and Z position by control step"></canvas>
+      </section>
+    </section>
+  </div>
+</div>
+</section>
+<section id="distribution-coverage" class="workspace-section" aria-labelledby="coverage-heading" hidden>
+  <div class="heading">
+    <div>
+      <h1 id="coverage-heading">Data Distribution Coverage Check</h1>
+      <p id="coverage-dataset" hidden>RoboMimic · Square MH</p>
+      <div id="coverage-datasets" class="mix-datasets" role="group" aria-label="Coverage check environment">
+        <button type="button" value="square" aria-pressed="true" aria-controls="coverage-content">RoboMimic - SquareMH</button>
+        <button type="button" value="metaworld" aria-pressed="false" aria-controls="mw-door-coverage-panel">MetaWorld · Sim Env (door-open)</button>
+        <button type="button" value="fp_validation" aria-pressed="false" aria-controls="fp-coverage-panel">FP_validation_test-v1</button>
+      </div>
+      <div id="base-datasets" class="mix-datasets" role="group" aria-label="Base policy rollout benchmark" hidden>
+        <button type="button" value="square" aria-pressed="true" aria-controls="coverage-content">RoboMimic - SquareMH</button>
+        <button type="button" value="multitask" aria-pressed="false" aria-controls="mt-base-panel">MetaWorld · Multi-Task (16 Baskets + MT10)</button>
+      </div>
+      <div id="mix-datasets" class="mix-datasets" role="group" aria-label="Mix policy rollout benchmark" hidden>
+        <button type="button" value="square" aria-pressed="true" aria-controls="coverage-content">RoboMimic - SquareMH</button>
+        <button type="button" value="metaworld" aria-pressed="false" aria-controls="mix-metaworld">MetaWorld - PickplaceWall</button>
+        <button type="button" value="metaworld_door_open" aria-pressed="false" aria-controls="mix-metaworld">MetaWorld - DoorOpen</button>
+        <button type="button" value="libero" aria-pressed="false" aria-controls="mix-libero">LIBERO · Book-caddy</button>
+        <button type="button" value="multitask" aria-pressed="false" aria-controls="mt-mix-panel">MetaWorld · Multi-Task (16 Baskets + MT10)</button>
+      </div>
+    </div>
+  </div>
+  <div id="coverage-status" role="status">Loading Square MH coverage…</div>
+  <div id="mw-door-coverage-panel" hidden>
+    <p id="mw-door-subtitle" class="mt-subhead">MetaWorld Prior Pool (splits_v1) · 75 Clean Demos + 80 Source Autonomous Trajectories · Bottleneck Band [0.20, 0.42] m</p>
+    <div id="mw-door-status" class="mt-notice" role="status">Loading MetaWorld door-open diagnostics…</div>
+    <div id="mw-door-body" hidden>
+      <section class="selectors mw-door-selectors" aria-label="MetaWorld coverage filters">
+        <label>Data mode
+          <select id="mw-door-data-mode">
+            <option value="door-open" selected>door-open (Stall &amp; Near-Miss Poison Analysis)</option>
+          </select>
+        </label>
+        <label>Trajectory group
+          <select id="mw-door-group-select">
+            <option value="near_miss" selected>Auto · Near-Miss Stalls (485 steps)</option>
+            <option value="long_zero">Auto · Long Zero-Move (485 steps)</option>
+            <option value="short_fail">Auto · Short Failures (15 steps)</option>
+            <option value="clean_demo">Clean Demos (Good Samples)</option>
+            <option value="auto_success">Auto · Slow Successes (485 steps)</option>
+          </select>
+        </label>
+        <label>Displacement X-axis
+          <select id="mw-door-xaxis">
+            <option value="steps" selected>Control steps (0–485)</option>
+            <option value="normalized">Normalized episode progress (0–100%)</option>
+          </select>
+        </label>
+      </section>
+
+      <div class="mt-kpi-grid" id="mw-door-kpis"></div>
+
+      <div class="coverage-charts mt-charts-gap">
+        <section class="panel coverage-chart">
+          <div class="pane-head">
+            <h2>Door displacement vs. control step</h2>
+            <span id="mw-door-disp-meta">Shaded band: [0.20, 0.42] m stall bottleneck · bold = active sample</span>
+          </div>
+          <canvas id="mw-door-disp-canvas" class="mt-chart-canvas" role="img" aria-label="Door displacement curves across clean demos and autonomous failure groups"></canvas>
+          <div id="mw-door-disp-legend" class="coverage-legend mt-chart-legend"></div>
+        </section>
+        <section class="panel coverage-chart">
+          <div class="pane-head">
+            <h2>Bottleneck dwell share &amp; v1 vs. v2 weight shift</h2>
+            <span>Left: % of steps in [0.20, 0.42] m · Right: relative weight vs. demo</span>
+          </div>
+          <canvas id="mw-door-sampling-canvas" class="mt-chart-canvas" role="img" aria-label="Bottleneck dwell fraction and v1 versus v2 trajectory weight comparison"></canvas>
+          <div class="coverage-legend mt-chart-legend">
+            <span class="coverage-key"><i style="background:#be303c"></i>% steps in [0.20, 0.42] m</span>
+            <span class="coverage-key"><i style="background:#8a99ad"></i>v1 weight (transition_uniform)</span>
+            <span class="coverage-key"><i style="background:#17694d"></i>v2 weight (trajectory_uniform)</span>
+          </div>
+        </section>
+      </div>
+
+      <section class="panel mix-overview mt-table-panel mw-door-gap" aria-labelledby="mw-door-groups-heading">
+        <div class="pane-head">
+          <h2 id="mw-door-groups-heading">Source Pool Group Statistics (75 Clean Demos + 80 Autonomous)</h2>
+          <span>Click any group row to browse &amp; replay its trajectories below</span>
+        </div>
+        <div class="mix-comparison-table">
+          <table class="mt-data-table">
+            <thead>
+              <tr>
+                <th scope="col">Trajectory group</th>
+                <th scope="col">Count</th>
+                <th scope="col">Success</th>
+                <th scope="col">Mean len</th>
+                <th scope="col">Max door disp</th>
+                <th scope="col">Steps in [0.20, 0.42] m</th>
+                <th scope="col">d(disp)/dt in band</th>
+                <th scope="col">v1 → v2 weight / traj</th>
+                <th scope="col">Bottleneck density vs. demo</th>
+              </tr>
+            </thead>
+            <tbody id="mw-door-group-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel mw-door-replay-shell mw-door-gap" aria-labelledby="mw-door-replay-heading">
+        <div class="pane-head">
+          <h2 id="mw-door-replay-heading">Interactive Sim Video &amp; Trajectory Replay by Group</h2>
+          <span id="mw-door-replay-hint">Compare clean demos against the three distinct autonomous failure modes</span>
+        </div>
+        <div id="mw-door-group-tabs" class="mw-door-group-tabs" role="tablist" aria-label="door-open trajectory groups"></div>
+        <p id="mw-door-group-desc" class="mw-door-group-desc"></p>
+        <div id="mw-door-replay-workspace" class="workspace mw-door-workspace">
+          <aside class="panel library" aria-label="door-open trajectories in selected group">
+            <div class="lib-head">
+              <strong id="mw-door-list-title">Trajectories</strong>
+              <span id="mw-door-count" class="count">0</span>
+            </div>
+            <div class="table-head mw-door-table-head"><span>#</span><span>Trajectory</span><span>Disp · Band</span></div>
+            <div id="mw-door-rows" class="rows" role="listbox" aria-label="Selected group trajectories"></div>
+          </aside>
+          <section class="inspection" aria-live="polite">
+            <div class="episode-heading">
+              <h2 id="mw-door-title">Select a trajectory</h2>
+              <span id="mw-door-badge" hidden></span>
+            </div>
+            <div class="views inspection-views">
+              <div class="readouts panel">
+                <div><span>Group &amp; outcome</span><strong id="mw-door-outcome">—</strong><small id="mw-door-fileHint"></small></div>
+                <div><span>Control steps</span><strong id="mw-door-steps">—</strong><small id="mw-door-weightHint"></small></div>
+                <div><span>Door displacement</span><strong id="mw-door-dispReadout">—</strong><small id="mw-door-speedHint"></small></div>
+                <div><span>In [0.20, 0.42] m band</span><strong id="mw-door-bandReadout">—</strong><small id="mw-door-rankHint"></small></div>
+              </div>
+              <section class="panel viewport">
+                <div class="pane-head"><h3>Camera replay</h3><span id="mw-door-camera">Reconstructed corner view · 10 fps</span></div>
+                <div class="camera-stage">
+                  <video id="mw-door-video" muted playsinline preload="auto" aria-label="Selected door-open trajectory replay"></video>
+                  <img id="mw-door-frameImg" alt="Selected door-open camera replay" hidden>
+                  <span id="mw-door-videoMessage" class="stage-message" hidden></span>
+                </div>
+              </section>
+              <section class="panel viewport">
+                <div class="pane-head">
+                  <h3>End-effector trajectory</h3>
+                  <select id="mw-door-projection" aria-label="door-open trajectory projection">
+                    <option value="3d">Orbit 3D</option>
+                    <option value="xy">XY plane</option>
+                    <option value="xz">XZ plane</option>
+                    <option value="yz">YZ plane</option>
+                  </select>
+                </div>
+                <div class="plot-stage"><canvas id="mw-door-traj" aria-label="End-effector trajectory and current position"></canvas></div>
+              </section>
+            </div>
+            <section class="panel timeline">
+              <div class="pane-head">
+                <h3>Replay timeline</h3>
+                <span id="mw-door-frame">Step —</span>
+              </div>
+              <div class="transport">
+                <button id="mw-door-play" class="play" type="button" aria-label="Play replay">▶</button>
+                <button id="mw-door-back" type="button" title="Previous control step" aria-label="Previous control step">‹</button>
+                <button id="mw-door-next" type="button" title="Next control step" aria-label="Next control step">›</button>
+                <span class="mono" id="mw-door-time">0.00 s</span>
+                <input type="range" id="mw-door-scrub" min="0" max="1" value="0" aria-label="Replay control step">
+                <select id="mw-door-rate" aria-label="Playback speed">
+                  <option>0.25×</option><option>0.5×</option><option selected>1×</option><option>2×</option>
+                </select>
+              </div>
+              <div class="signal-head">
+                <h4>End-effector position</h4>
+                <div class="legend"><span class="x">X</span><span class="y">Y</span><span class="z">Z</span><small>meters</small></div>
+              </div>
+              <canvas id="mw-door-signal" aria-label="X, Y and Z end-effector position by control step"></canvas>
+            </section>
+          </section>
+        </div>
+      </section>
+
+      <section class="panel mix-overview mt-table-panel mw-door-gap" id="mw-door-v1v2-panel" aria-labelledby="mw-door-v1v2-heading">
+        <div class="pane-head">
+          <h2 id="mw-door-v1v2-heading">Why v2 “Fair” Sampling (trajectory_uniform, a = 0.10) Still Fails on door-open — And Where It Made Results Worse</h2>
+          <span id="mw-door-corr-badge"></span>
+        </div>
+        <div class="mw-door-mech-grid">
+          <article class="mw-door-mech-card">
+            <h3>1. Bottleneck state density survives 1/K fairness (~3.9×)</h3>
+            <p>Giving every trajectory equal weight removes the 5.4× raw length ratio, <strong>but</strong> a 485-step near-miss still packs <strong>68–90%</strong> of its internal steps inside the frozen <code>[0.20, 0.42] m</code> stall band vs. <strong>17.4%</strong> for clean demos. Just 1–2 near-miss trajectories turn ~0.33 m into an absorbing fixed point (mean SR drops <code>92.2% → 39.5%</code>).</p>
+          </article>
+          <article class="mw-door-mech-card">
+            <h3>2. Clean anchor fraction was cut 2.5× (0.25 → 0.10)</h3>
+            <p>Reducing target anchor weight from 25% to 10% lowered clean per-task anchor supervision (e.g., from <code>2.1% → 0.8%</code> per batch in 12-task baskets). Whenever frozen Stage-1 rankings admit 2–6 near-miss files, clean anchors provide less counter-pressure against stalling (<code>d1_large@1650</code>: <code>26% → 18%</code>, <code>d1_medium@1650</code>: <code>14% → 12%</code>).</p>
+          </article>
+          <article class="mw-door-mech-card">
+            <h3>3. Lower-tail amplification: 15-step short failures boosted 6×</h3>
+            <p>Under pure <code>1/K</code> trajectory-uniform sampling, a 15-step junk failure receives the <em>same</em> gradient weight as a 90-step clean demo — amplifying every step of a 15-step failure by <strong>6.0×</strong>. This caused regressions in <code>s2_medium door-close@825</code> (<code>90% → 26%</code>) and <code>s1_small@825</code> (<code>82.7% → 77.3%</code>), motivating length-capped sampling <code>w_i ∝ min(L_i, 100)</code> + Stage-1 terminal-weighted proxy loss.</p>
+          </article>
+        </div>
+        <div class="mix-comparison-table">
+          <table class="mt-data-table">
+            <thead>
+              <tr>
+                <th scope="col">Condition</th>
+                <th scope="col">v1 (transition_uniform, a=0.25)</th>
+                <th scope="col">v2 (trajectory_uniform, a=0.10)</th>
+                <th scope="col">Δ (v2 − v1)</th>
+                <th scope="col">Mechanism</th>
+              </tr>
+            </thead>
+            <tbody id="mw-door-v1v2-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel mix-overview mt-table-panel" aria-labelledby="mw-door-baskets-heading">
+        <div class="pane-head">
+          <h2 id="mw-door-baskets-heading">All 9 Baskets Containing door-open: Near-Miss Admission vs. Rollout Success (v2)</h2>
+          <span>Notice that the other 61 tasks in these same 9 baskets stay at 89.7% (k825) / 92.0% (Best-K)</span>
+        </div>
+        <div class="mix-comparison-table">
+          <table class="mt-data-table">
+            <thead>
+              <tr>
+                <th scope="col">Basket</th>
+                <th scope="col">Target-5</th>
+                <th scope="col">Top-412 (SR · NM/LZ/SF)</th>
+                <th scope="col">Top-825 (SR · NM/LZ/SF)</th>
+                <th scope="col">Top-1238 (SR · NM/LZ/SF)</th>
+                <th scope="col">Top-1650 (SR · NM/LZ/SF)</th>
+                <th scope="col">Other tasks (k825)</th>
+              </tr>
+            </thead>
+            <tbody id="mw-door-baskets-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+  <div id="fp-coverage-panel" hidden>
+    <p id="fp-cov-subtitle" class="mt-subhead">AlphaBot2 Right-Arm End-Effector Coverage · FP_validation_test-v1 (135 target eps, 100% in_domain_counter) vs. abc-v1 in_domain_counter (57 source eps) · 10 fps</p>
+    <div id="fp-cov-status" class="mt-notice" role="status">Loading FP_validation_test-v1 trajectory coverage…</div>
+    <div id="fp-cov-body" hidden>
+      <section class="selectors fp-cov-selectors" aria-label="FP_validation_test-v1 coverage filters">
+        <label>FP_validation_test-v1 (Target)
+          <select id="fp-cov-split">
+            <option value="all" selected>All 135 target episodes</option>
+            <option value="anchor">Anchor split (85 eps)</option>
+            <option value="proxy">Proxy split (25 eps)</option>
+            <option value="unseen_test">Unseen test split (25 eps)</option>
+            <option value="none">Hide FP_validation_test-v1</option>
+          </select>
+        </label>
+        <label>abc-v1 in_domain_counter (Source)
+          <select id="fp-cov-abc">
+            <option value="all" selected>All 57 in-domain episodes</option>
+            <option value="top25">Top-25 DataMIL in-domain</option>
+            <option value="top50">Top-50 DataMIL in-domain</option>
+            <option value="none">Hide abc-v1 in-domain</option>
+          </select>
+        </label>
+        <label>Start / End markers
+          <select id="fp-cov-markers">
+            <option value="both" selected>Green start + Red end dots</option>
+            <option value="start">Green start dots only</option>
+            <option value="end">Red end dots only</option>
+            <option value="none">Hide start/end dots</option>
+          </select>
+        </label>
+        <label>Time X-axis
+          <select id="fp-cov-time-axis">
+            <option value="seconds" selected>Time (seconds, 10 fps)</option>
+            <option value="normalized">Normalized progress (0–100%)</option>
+          </select>
+        </label>
+        <label>Highlight episode
+          <select id="fp-cov-highlight">
+            <option value="none" selected>None (overlay all)</option>
+          </select>
+        </label>
+      </section>
+
+      <div class="mt-kpi-grid" id="fp-cov-kpis"></div>
+
+      <section class="panel coverage-chart fp-cov-hero mt-charts-gap" aria-labelledby="fp-cov-3d-heading">
+        <div class="pane-head">
+          <h2 id="fp-cov-3d-heading">3D End-Effector Trajectory Space (XYZ)</h2>
+          <div class="fp-cov-view-btns" role="group" aria-label="3D camera presets">
+            <button type="button" data-fp-view="iso">Isometric</button>
+            <button type="button" data-fp-view="xy">Top (XY)</button>
+            <button type="button" data-fp-view="xz">Front (XZ)</button>
+            <button type="button" data-fp-view="yz">Side (YZ)</button>
+            <button type="button" data-fp-view="reset">Reset</button>
+          </div>
+        </div>
+        <canvas id="fp-cov-xyz3d" class="fp-cov-canvas-3d" role="img" aria-label="Interactive 3D XYZ plot of all FP_validation_test-v1 and abc-v1 in_domain_counter right-arm trajectories"></canvas>
+        <div class="coverage-legend mt-chart-legend">
+          <span class="coverage-key"><i style="background:#1d6fa5"></i>FP_validation_test-v1 (target)</span>
+          <span class="coverage-key"><i style="background:#e07016"></i>abc-v1 in_domain_counter (source)</span>
+          <span class="coverage-key"><i class="fp-dot-key" style="background:#16a34a"></i>Start point</span>
+          <span class="coverage-key"><i class="fp-dot-key" style="background:#dc2626"></i>End point</span>
+          <span class="fp-cov-hint">Drag to orbit · Scroll to zoom · Click or hover start/end dot to inspect</span>
+        </div>
+        <p id="fp-cov-hover-note" class="chart-note" aria-live="polite">Showing all 135 FP_validation_test-v1 trajectories (blue) overlaid with all 57 abc-v1 in_domain_counter trajectories (orange).</p>
+      </section>
+
+      <div class="fp-cov-proj-grid mt-charts-gap">
+        <section class="panel coverage-chart">
+          <div class="pane-head">
+            <h2>XY Projection (Top-Down)</h2>
+            <span>X vs Y (m, equal scale)</span>
+          </div>
+          <canvas id="fp-cov-xy" class="fp-cov-canvas-proj" role="img" aria-label="XY projection of end-effector trajectories"></canvas>
+        </section>
+        <section class="panel coverage-chart">
+          <div class="pane-head">
+            <h2>XZ Projection (Side-Front)</h2>
+            <span>X vs Z (m, equal scale)</span>
+          </div>
+          <canvas id="fp-cov-xz" class="fp-cov-canvas-proj" role="img" aria-label="XZ projection of end-effector trajectories"></canvas>
+        </section>
+        <section class="panel coverage-chart">
+          <div class="pane-head">
+            <h2>YZ Projection (Side-Left)</h2>
+            <span>Y vs Z (m, equal scale)</span>
+          </div>
+          <canvas id="fp-cov-yz" class="fp-cov-canvas-proj" role="img" aria-label="YZ projection of end-effector trajectories"></canvas>
+        </section>
+      </div>
+
+      <div class="coverage-charts mt-charts-gap">
+        <section class="panel coverage-chart">
+          <div class="pane-head">
+            <h2>Position vs. Time (X, Y, Z)</h2>
+            <span>Right-arm EE meters · bold = group mean</span>
+          </div>
+          <canvas id="fp-cov-time-xyz" class="fp-cov-canvas-ts" role="img" aria-label="Time versus X, Y, and Z end-effector position"></canvas>
+          <div class="coverage-legend mt-chart-legend">
+            <span class="coverage-key"><i style="background:#1d6fa5"></i>FP_validation_test-v1</span>
+            <span class="coverage-key"><i style="background:#e07016"></i>abc-v1 in_domain_counter</span>
+            <span class="coverage-key"><i style="background:#0f172a"></i>Highlighted episode</span>
+          </div>
+        </section>
+        <section class="panel coverage-chart">
+          <div class="pane-head">
+            <h2>Orientation vs. Time (Roll, Pitch, Yaw)</h2>
+            <span>Intrinsic ZYX / Extrinsic XYZ (°) · bold = group mean</span>
+          </div>
+          <canvas id="fp-cov-time-rpy" class="fp-cov-canvas-ts" role="img" aria-label="Time versus Roll, Pitch, and Yaw end-effector orientation"></canvas>
+          <div class="coverage-legend mt-chart-legend">
+            <span class="coverage-key"><i style="background:#1d6fa5"></i>FP_validation_test-v1</span>
+            <span class="coverage-key"><i style="background:#e07016"></i>abc-v1 in_domain_counter</span>
+            <span class="coverage-key"><i style="background:#0f172a"></i>Highlighted episode</span>
+          </div>
+        </section>
+      </div>
+
+      <section class="panel mix-overview mt-table-panel" aria-labelledby="fp-cov-table-heading">
+        <div class="pane-head">
+          <h2 id="fp-cov-table-heading">Workspace &amp; Orientation Coverage Summary</h2>
+          <span id="fp-cov-table-note">100% of FP_validation_test-v1 episodes are verified in_domain_counter right-arm picking demos</span>
+        </div>
+        <div class="mix-comparison-table">
+          <table class="mt-data-table">
+            <thead>
+              <tr>
+                <th scope="col">Dimension / Metric</th>
+                <th scope="col">FP_validation_test-v1 (Target, n=135)</th>
+                <th scope="col">abc-v1 in_domain_counter (Source, n=57)</th>
+                <th scope="col">Coverage Difference / Notes</th>
+              </tr>
+            </thead>
+            <tbody id="fp-cov-summary-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+  <div id="mt-base-panel" hidden>
+    <p id="mt-base-subtitle" class="mt-subhead">ActionDiT 2×2 Baselines (75 demos/task) &amp; Scarce 5-Demo Base · 16 MetaWorld Baskets · 50 rollouts/task</p>
+    <div id="mt-base-status" class="mt-notice" role="status" hidden></div>
+    <section class="selectors mt-base-selectors" aria-label="Multi-task base policy rollout filters">
+      <label>Basket cohort
+        <select id="mt-base-cohort">
+          <option value="all" selected>All 16 baskets (Primary 6 + New 10)</option>
+          <option value="remaining10">Newly run 10 baskets (incl. MT10)</option>
+          <option value="primary6">Primary 6 baskets</option>
+        </select>
+      </label>
+      <label>Task similarity
+        <select id="mt-base-group">
+          <option value="all">All groups</option>
+          <option value="similar">Similar (S1 / S2 / S3)</option>
+          <option value="dissimilar">Dissimilar (D1 / D2 / MT10)</option>
+        </select>
+      </label>
+      <label>Basket size
+        <select id="mt-base-size">
+          <option value="all">All sizes (3 / 6 / 10 / 12)</option>
+          <option value="small">Small (3 tasks)</option>
+          <option value="medium">Medium (6 tasks)</option>
+          <option value="mt10">MT10 (10 tasks)</option>
+          <option value="large">Large (12 tasks)</option>
+        </select>
+      </label>
+      <label>Checkpoint rule
+        <select id="mt-base-rule">
+          <option value="peak">Peak checkpoint SR</option>
+          <option value="val">Val-MSE-selected SR</option>
+          <option value="stage">Inspect checkpoint</option>
+        </select>
+      </label>
+      <label id="mt-base-stage-label" hidden>Checkpoint stage
+        <select id="mt-base-stage">
+          <option value="0">Early (2k / 8k / 16k)</option>
+          <option value="1">Mid (4k / 16k / 32k)</option>
+          <option value="2" selected>Late (8k / 32k / 64k)</option>
+        </select>
+      </label>
+      <label>Per-task breakdown
+        <select id="mt-base-basket"></select>
+      </label>
+    </section>
+    <div class="mt-kpi-grid" id="mt-base-kpis"></div>
+    <section class="panel mix-overview mt-table-panel" aria-labelledby="mt-base-matrix-heading">
+      <div class="pane-head">
+        <h2 id="mt-base-matrix-heading">Multi-Basket ActionDiT Baseline Summary</h2>
+        <span id="mt-base-matrix-meta">Click any basket row to focus per-task breakdown below</span>
+      </div>
+      <div class="mix-comparison-table">
+        <table class="mt-data-table">
+          <thead>
+            <tr>
+              <th scope="col">Basket</th>
+              <th scope="col">Group · Size</th>
+              <th scope="col">Target-Only (5 demos)</th>
+              <th scope="col">Target Demos (75)</th>
+              <th scope="col">Target Mixed (75+80)</th>
+              <th scope="col">Co-Train Clean (MT50)</th>
+              <th scope="col">Co-Train Mixed (MT50)</th>
+              <th scope="col">Quality Gap</th>
+            </tr>
+          </thead>
+          <tbody id="mt-base-matrix-rows"></tbody>
+        </table>
+      </div>
+    </section>
+    <div class="coverage-charts mt-charts-gap" id="mt-base-curves-wrap">
+      <section class="panel coverage-chart">
+        <div class="pane-head">
+          <h2 id="mt-base-sr-curve-title">Checkpoint Rollout SR Curve</h2>
+          <span id="mt-base-sr-curve-meta">Success rate vs. training step</span>
+        </div>
+        <canvas id="mt-base-sr-canvas" class="mt-chart-canvas" role="img" aria-label="Rollout success rate by checkpoint step"></canvas>
+        <div id="mt-base-curve-legend" class="coverage-legend mt-chart-legend"></div>
+      </section>
+      <section class="panel coverage-chart">
+        <div class="pane-head">
+          <h2 id="mt-base-val-curve-title">Held-Out Validation MSE Curve</h2>
+          <span>Untouched val demos · lower is better</span>
+        </div>
+        <canvas id="mt-base-val-canvas" class="mt-chart-canvas" role="img" aria-label="Validation MSE by checkpoint step"></canvas>
+        <p id="mt-base-curve-note" class="chart-note">Select a basket to compare target-only vs. MT50 co-train checkpoints across steps.</p>
+      </section>
+    </div>
+    <div id="mt-base-pertask-container"></div>
+  </div>
+  <div id="mt-mix-panel" hidden>
+    <p id="mt-mix-subtitle" class="mt-subhead">Co-Training Comparison: All-Data vs. Random-825 vs. DataMIL Top-K (v1 &amp; v2) · 5 scarce target demos/task</p>
+    <div id="mt-mix-status" class="mt-notice" role="status" hidden></div>
+    <section class="selectors mt-mix-selectors" aria-label="Multi-task mix policy rollout filters">
+      <label>Basket<select id="mt-mix-basket"></select></label>
+      <label>Basket cohort
+        <select id="mt-mix-cohort">
+          <option value="all" selected>All 16 baskets</option>
+          <option value="remaining10">Newly run 10 (incl. MT10)</option>
+          <option value="primary6">Primary 6</option>
+        </select>
+      </label>
+      <label>Top-K data budget
+        <select id="mt-mix-budget">
+          <option value="412">Top 412 (0.5K)</option>
+          <option value="825" selected>Top 825 (1.0K)</option>
+          <option value="1238">Top 1,238 (1.5K)</option>
+          <option value="1650">Top 1,650 (2.0K)</option>
+          <option value="all">All budgets · Best K* (412–1,650)</option>
+        </select>
+      </label>
+      <label>DataMIL Stage-2 version
+        <select id="mt-mix-version">
+          <option value="v2" selected>v2 · All 16 baskets (traj-uniform, a=0.10)</option>
+          <option value="both">Compare v1 vs v2 (v1 on primary 6)</option>
+          <option value="v1">v1 · Primary 6 (trans-uniform, a=0.25)</option>
+        </select>
+      </label>
+      <label>Checkpoint rule
+        <select id="mt-mix-rule">
+          <option value="peak" selected>Peak checkpoint SR</option>
+          <option value="val">Val-MSE-selected SR</option>
+          <option value="8000">Step 8k (2k for target-5)</option>
+          <option value="16000">Step 16k (4k for target-5)</option>
+          <option value="32000">Step 32k (8k for target-5)</option>
+        </select>
+      </label>
+    </section>
+    <section class="panel mix-overview mt-table-panel" id="mt-mix-overview-panel" aria-labelledby="mt-mix-overview-title">
+      <div class="pane-head">
+        <h2 id="mt-mix-overview-title">Co-Training Comparison</h2>
+        <span id="mt-mix-overview-meta"></span>
+      </div>
+      <p id="mt-mix-overview-note" class="mix-comparison-note"></p>
+      <div class="mix-comparison-table">
+        <table class="mt-data-table">
+          <thead id="mt-mix-overview-head"></thead>
+          <tbody id="mt-mix-overview-rows"></tbody>
+        </table>
+      </div>
+    </section>
+    <div class="coverage-charts mt-charts-gap" id="mt-mix-charts-wrap">
+      <section class="panel coverage-chart">
+        <div class="pane-head">
+          <h2 id="mt-mix-sweep-title">Success Rate vs. Top-K Budget</h2>
+          <span id="mt-mix-sweep-meta">DataMIL v1 vs v2 across K = 412, 825, 1238, 1650</span>
+        </div>
+        <canvas id="mt-mix-sweep-canvas" class="mt-chart-canvas" role="img" aria-label="Success rate across Top-K selection budgets"></canvas>
+        <div id="mt-mix-sweep-legend" class="coverage-legend mt-chart-legend"></div>
+      </section>
+      <section class="panel coverage-chart">
+        <div class="pane-head">
+          <h2 id="mt-mix-comp-title">Selected Top-K Source Composition</h2>
+          <span>Target demos · Other-task demos · Autonomous</span>
+        </div>
+        <canvas id="mt-mix-comp-canvas" class="mt-chart-canvas" role="img" aria-label="Source trajectory composition across Top-K budgets"></canvas>
+        <div class="coverage-legend mt-chart-legend">
+          <span class="coverage-key"><i style="background:#17694d"></i>Target-task demos</span>
+          <span class="coverage-key"><i style="background:#317ba7"></i>Other-task demos</span>
+          <span class="coverage-key"><i style="background:#de7e26"></i>Autonomous (mixed/failed)</span>
+        </div>
+      </section>
+    </div>
+    <div id="mt-mix-pertask-container"></div>
+  </div>
+  <section id="mix-libero" class="panel mix-overview" aria-labelledby="mix-libero-heading" hidden>
+    <div class="pane-head"><h2 id="mix-libero-heading">Book-caddy · Octo-small</h2><span>LIBERO-10 target</span></div>
+    <p class="mix-metaworld-protocol" id="mix-libero-protocol"></p>
+    <p id="mix-libero-status" class="mix-comparison-note" role="status"></p>
+    <div class="mix-comparison-table"><table id="mix-libero-table" hidden>
+      <thead><tr><th scope="col">Source selection</th><th scope="col">Overall</th><th scope="col">Seed 0</th><th scope="col">Seed 1</th><th scope="col">Seed 2</th><th scope="col">Seed 3</th><th scope="col">Seed 4</th><th scope="col">Rollouts</th></tr></thead>
+      <tbody id="mix-libero-rows"></tbody>
+    </table></div>
+  </section>
+  <div id="mix-metaworld" hidden>
+    <p id="mix-metaworld-status" class="mix-comparison-note" role="status">Loading MetaWorld rollout results…</p>
+    <p id="mix-metaworld-protocol" class="mix-metaworld-protocol"></p>
+    <p id="mix-metaworld-run-progress" class="mix-metaworld-protocol" role="status" hidden></p>
+    <section class="panel mix-overview mix-metaworld" id="mix-metaworld-mlp" aria-labelledby="mix-metaworld-mlp-heading" hidden>
+      <div class="pane-head"><h2 id="mix-metaworld-mlp-heading">Gaussian MLP</h2><span>3 × 400 hidden units · single-step actions</span></div>
+    </section>
+    <section class="panel mix-overview mix-metaworld" id="mix-metaworld-diffusion" aria-labelledby="mix-metaworld-diffusion-heading" hidden>
+      <div class="pane-head"><h2 id="mix-metaworld-diffusion-heading">Diffusion U-Net &amp; Diffusion DiT</h2><span id="mix-metaworld-diffusion-config"></span></div>
+    </section>
+    <section id="mix-metaworld-analysis" class="panel mix-metaworld-analysis" aria-labelledby="mix-metaworld-analysis-heading" hidden>
+      <h3 id="mix-metaworld-analysis-heading">Experiment findings</h3>
+      <ul></ul>
+    </section>
+    <template id="mix-metaworld-table">
+      <div class="mix-comparison-table">
+        <table>
+          <thead><tr>
+            <th scope="col">Training data</th>
+            <th scope="col">Source trajectories</th>
+            <th scope="col">Target demos</th>
+            <th scope="col">Mean success</th>
+            <th scope="col" data-seeds>Success by seed</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </template>
+  </div>
+  <div id="coverage-content" hidden>
+    <section class="panel mix-overview" id="mix-overview" aria-labelledby="mix-overview-heading" hidden>
+      <div class="pane-head">
+        <div class="mix-comparison-title">
+          <h2 id="mix-overview-heading">Overall comparison</h2>
+          <button class="info" id="mix-counts-info" type="button" aria-label="About the selected demo counts" aria-haspopup="dialog">i</button>
+        </div>
+        <span id="mix-overview-counts"></span>
+      </div>
+      <p class="mix-comparison-note" id="mix-overview-note" role="status">Loading curated rollout results…</p>
+      <div class="mix-comparison-table" id="mix-overview-table" hidden>
+        <table>
+          <thead><tr id="mix-overview-columns"><th scope="col">Selector</th></tr></thead>
+          <tbody id="mix-overview-rows"></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="panel mix-overview" id="mix-holes" aria-labelledby="mix-holes-heading" hidden>
+      <div class="pane-head"><h2 id="mix-holes-heading">Inside Hole Comparison</h2><span id="mix-holes-baseline"></span></div>
+      <p class="mix-comparison-note">The nut starts inside the Y gap and one of the two heading gaps. Each selector and budget pools 24 rollouts per seed, for 72 total.</p>
+      <div class="mix-comparison-table">
+        <table>
+          <thead><tr id="mix-holes-columns"></tr></thead>
+          <tbody id="mix-holes-rows"></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="selectors mix-selectors" id="mix-filters" aria-label="Curated rollout filters" hidden>
+      <label>Data mode<select id="mix-data-mode"><option value="pos_ori_holes">All data (pos&amp;ori holes++)</option></select></label>
+      <label>Method<select id="mix-method"></select></label>
+      <label>Selection budget<select id="mix-budget"></select></label>
+      <label>Seed<select id="mix-seed"></select></label>
+    </section>
+    <section class="selectors coverage-selectors" id="coverage-filters" aria-label="Data filters">
+      <label>Data mode<select id="coverage-mode"><option value="all">All data (original TUCO split)</option><option value="holes">All data (pos&amp;ori holes++)</option><option value="pos">All data (pos holes+)</option><option value="ori">All data (ori holes+)</option><option value="grasp">Object-centric (pos &amp; ori hole++)</option></select></label>
+      <div id="rollout-evaluation-label" hidden>
+        <label for="rollout-evaluation">Evaluation</label>
+        <button class="info" id="rollout-evaluation-info" type="button" aria-label="About rollout evaluation" aria-haspopup="dialog">i</button>
+        <select id="rollout-evaluation"><option value="uniform">Uniform poses</option><option value="gap">Gap-balanced poses</option><option value="recorded" hidden disabled>Recorded TUCO rollouts</option></select>
+      </div>
+      <label id="coverage-seed-label">Split seed<select id="coverage-seed"></select></label>
+      <label id="coverage-sampling-label">Pose sampling<select id="coverage-sampling"><option value="initial">Initial pose</option><option value="episode">Across episode</option></select></label>
+    </section>
+    <div class="coverage-legend" id="coverage-legend" aria-label="Dataset groups" aria-live="polite"></div>
+    <div class="coverage-charts">
+      <section class="panel coverage-chart">
+        <div class="pane-head">
+          <h2 id="coverage-position-title">Nut position</h2>
+          <span id="coverage-position-unit">World XY · meters</span>
+          <select id="grasp-projection" aria-label="Gripper-frame position projection" hidden>
+            <option value="xy">Δx vs Δy</option><option value="xz">Δx vs Δz</option><option value="yz">Δy vs Δz</option>
+          </select>
+        </div>
+        <div class="position-stage">
+          <canvas id="coverage-position" tabindex="0" role="img" aria-label="Equal-scale scatter plot of nut X and Y positions"></canvas>
+          <div id="rollout-y-band" hidden aria-hidden="true"></div>
+        </div>
+        <p id="position-note" class="chart-note" aria-live="polite">Point to a pose to see its coordinates.</p>
+      </section>
+      <section class="panel coverage-chart">
+        <div class="pane-head">
+          <h2 id="coverage-heading-title">Nut heading</h2>
+          <span id="heading-gap-key" class="heading-gap-key" hidden>Heading gap</span>
+          <span id="coverage-heading-unit">World yaw · degrees</span>
+        </div>
+        <canvas id="coverage-heading-plot" tabindex="0" role="img" aria-label="Histogram of nut yaw in 15-degree bins, normalized within each group"></canvas>
+        <p id="heading-note" class="chart-note" aria-live="polite">Each demo has equal weight within its group.</p>
+      </section>
+    </div>
+    <p id="coverage-note" class="coverage-note" aria-live="polite"></p>
+    <figure class="panel grasp-figure" id="coverage-grasp-figure" hidden>
+      <div class="pane-head">
+        <div class="grasp-dataset-title">
+          <h2>Initial grasp geometry</h2>
+          <button class="info" id="grasp-split-info" type="button" aria-label="About the object-centric split" aria-haspopup="dialog">i</button>
+        </div>
+        <span>v2 · 48 target demos · 252 source demos</span>
+      </div>
+      <div class="grasp-figure-scroll">
+        <img id="coverage-grasp-distribution" src="/square-grasp-distribution.png" loading="lazy" width="2640" height="1639"
+             alt="Gripper-frame offsets and folded heading for the object-centric split. The 48 target demos are orange and the 252 source demos are green.">
+      </div>
+      <figcaption class="chart-note">
+        Orange marks all 48 target demos, including the held-out demos for the selected seed.
+        Dashed ellipses show projections of the 3D position cutoff. Shaded bands mark the heading holes.
+        <a href="/square-grasp-distribution.png">Open full-size figure</a>
+      </figcaption>
+    </figure>
+    <section class="panel rollout-summary" id="rollout-summary" aria-labelledby="rollout-summary-heading" hidden>
+      <div class="pane-head"><h2 id="rollout-summary-heading">Success and failure by initial pose</h2></div>
+      <table>
+        <thead><tr><th scope="col">Initial pose</th><th scope="col">Successes</th><th scope="col">Failures</th><th scope="col">Failure rate</th></tr></thead>
+        <tbody id="rollout-results"></tbody>
+      </table>
+    </section>
+    <section class="panel rollout-replays" id="uniform-replays" aria-labelledby="uniform-replays-heading" hidden>
+      <div class="pane-head"><h2 id="uniform-replays-heading">Uniform-pose heading-gap replays</h2></div>
+      <div class="rollout-replay-content">
+        <p id="uniform-replay-status" role="status"></p>
+        <div class="uniform-replay-browser">
+          <div id="uniform-replay-list" class="uniform-replay-list"></div>
+          <div id="uniform-replay-player" class="uniform-replay-player" hidden>
+            <p class="uniform-replay-caption" aria-live="polite"></p>
+            <video controls playsinline preload="metadata" aria-label="Selected heading-gap rollout replay"></video>
+            <p class="uniform-replay-note" role="status"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="panel rollout-replays" id="rollout-replays" aria-labelledby="rollout-replays-heading" hidden>
+      <div class="pane-head"><h2 id="rollout-replays-heading">Heading-gap rollout replays</h2></div>
+      <div class="rollout-replay-content">
+        <p>Gap-balanced evaluation. Within each pair, both policies start from the same simulator reset.</p>
+        <div class="rollout-replay-grid">
+          <section aria-labelledby="negative-replay-heading">
+            <h3 id="negative-replay-heading">−143.13° · Y 0.141 m</h3>
+            <div class="rollout-replay-pair">
+              <figure>
+                <figcaption class="rollout-replay-success">Seed 0 · Success</figcaption>
+                <video controls playsinline preload="metadata" aria-label="Seed 0 success at minus 143.13 degrees" src="/rollout-replays/seed0-episode39.mp4"></video>
+              </figure>
+              <figure>
+                <figcaption class="rollout-replay-failure">Seed 1 · Failure</figcaption>
+                <video controls playsinline preload="metadata" aria-label="Seed 1 failure at minus 143.13 degrees" src="/rollout-replays/seed1-episode39.mp4"></video>
+              </figure>
+            </div>
+          </section>
+          <section aria-labelledby="positive-replay-heading">
+            <h3 id="positive-replay-heading">85.30° · Y 0.156 m</h3>
+            <div class="rollout-replay-pair">
+              <figure>
+                <figcaption class="rollout-replay-success">Seed 0 · Success</figcaption>
+                <video controls playsinline preload="metadata" aria-label="Seed 0 success at 85.30 degrees" src="/rollout-replays/seed0-episode25.mp4"></video>
+              </figure>
+              <figure>
+                <figcaption class="rollout-replay-failure">Seed 2 · Failure</figcaption>
+                <video controls playsinline preload="metadata" aria-label="Seed 2 failure at 85.30 degrees" src="/rollout-replays/seed2-episode25.mp4"></video>
+              </figure>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+  </div>
+</section>
+<section id="film-visualization" class="workspace-section" aria-labelledby="film-heading" hidden>
+  <div class="heading"><div>
+    <div class="film-title">
+      <h1 id="film-heading">FiLM Visualization</h1>
+      <button class="info" id="film-info" type="button" aria-label="About FiLM visualization" aria-haspopup="dialog">i</button>
+    </div>
+    <p>RoboMimic · Square MH</p>
+  </div></div>
+  <section class="selectors coverage-selectors" aria-label="FiLM filters">
+    <label>Data mode<select id="film-variant"><option value="both">All data (pos&amp;ori holes++)</option><option value="pos">All data (pos holes+)</option><option value="ori">All data (ori holes+)</option></select></label>
+    <label>Checkpoint seed<select id="film-seed"><option value="0">Seed 0</option><option value="1">Seed 1</option><option value="2">Seed 2</option></select></label>
+    <label>Projection<select id="film-method"><option value="umap">UMAP</option><option value="tsne">t-SNE</option></select></label>
+    <label>Color by<select id="film-color"><option value="group">Data split and outcome</option><option value="heading">Nut heading</option><option value="position">Nut world Y</option><option value="gap">Gap membership</option></select></label>
+  </section>
+  <p id="film-status" class="coverage-note" role="status">Loading FiLM results…</p>
+  <div id="film-groups" class="coverage-legend" role="group" aria-label="Visible data groups" hidden></div>
+  <div id="film-legend" class="coverage-legend" hidden></div>
+  <div id="film-charts" class="coverage-charts" hidden>
+    <section class="panel coverage-chart">
+      <div class="pane-head"><h2>Normalized policy input</h2><span id="film-input-dim">46 values</span></div>
+      <canvas id="film-input" role="img" aria-label="Initial states projected from the normalized policy input"></canvas>
+    </section>
+    <section class="panel coverage-chart">
+      <div class="pane-head"><h2>Learned FiLM conditioning</h2><span id="film-feature-dim">256 values</span></div>
+      <canvas id="film-features" role="img" aria-label="Initial states projected from the FiLM scales and biases of the final middle U-Net block"></canvas>
+    </section>
+  </div>
+  <p id="film-note" class="coverage-note" hidden>Point to a sample to highlight the same state in both plots.</p>
+  <section class="panel rollout-replays" id="film-replay" aria-labelledby="film-replay-heading" hidden>
+    <div class="pane-head"><h2 id="film-replay-heading">Uniform-pose rollout replay</h2></div>
+    <div class="rollout-replay-content uniform-replay-player">
+      <p class="uniform-replay-caption" aria-live="polite"></p>
+      <video controls playsinline preload="metadata" aria-label="Selected FiLM rollout replay"></video>
+      <p class="uniform-replay-note" role="status"></p>
+    </div>
+  </section>
+  <section class="film-single-proxy" id="film-single-proxy" aria-labelledby="film-proxy-heading">
+    <div class="film-proxy-head">
+      <div>
+        <h2 id="film-proxy-heading">Single-Proxy Held-Out Validation Influence</h2>
+        <p class="film-proxy-sub">Starts with held-out validation samples only. Click one validation sample to reveal its Top X% most influential source demos in both representation spaces.</p>
+      </div>
+      <button id="film-proxy-clear" class="film-proxy-clear" type="button" hidden>Clear selection</button>
+    </div>
+    <section class="selectors film-proxy-controls" aria-label="Single-proxy influence controls">
+      <div class="film-proxy-slider-wrap">
+        <div class="film-proxy-slider-head">
+          <label for="film-proxy-pct">Top influential source share</label>
+          <strong id="film-proxy-pct-label">Top 10% (25 / 252)</strong>
+        </div>
+        <input id="film-proxy-pct" type="range" min="1" max="100" step="1" value="10" aria-label="Top X percent influential source demos">
+        <div class="film-proxy-presets" role="group" aria-label="Top percentage presets">
+          <button type="button" data-pct="1">1%</button>
+          <button type="button" data-pct="3">3%</button>
+          <button type="button" data-pct="5">5%</button>
+          <button type="button" data-pct="10" aria-pressed="true">10%</button>
+          <button type="button" data-pct="25">25%</button>
+        </div>
+      </div>
+      <label>Seed
+        <select id="film-proxy-seed">
+          <option value="all">All seeds (mean)</option>
+          <option value="0" selected>Seed 0</option>
+          <option value="1">Seed 1</option>
+          <option value="2">Seed 2</option>
+        </select>
+      </label>
+      <label>Projection
+        <select id="film-proxy-method">
+          <option value="umap">UMAP</option>
+          <option value="tsne">t-SNE</option>
+        </select>
+      </label>
+      <label>Ranking score
+        <select id="film-proxy-ranking">
+          <option value="raw">Raw DataMIL score</option>
+          <option value="per_step">Per-step (score / steps)</option>
+        </select>
+      </label>
+      <label>Color top X% by
+        <select id="film-proxy-color">
+          <option value="rank">Influence rank</option>
+          <option value="gap">Gap membership</option>
+          <option value="quality">Operator quality</option>
+        </select>
+      </label>
+    </section>
+    <p id="film-proxy-status" class="coverage-note" role="status">Loading single-proxy DataMIL rankings…</p>
+    <div id="film-proxy-legend" class="coverage-legend" hidden></div>
+    <div id="film-proxy-charts" class="coverage-charts" hidden>
+      <section class="panel coverage-chart">
+        <div class="pane-head"><h2>Normalized policy input</h2><span id="film-proxy-input-dim">46 values</span></div>
+        <canvas id="film-proxy-input" role="img" aria-label="Single-proxy held-out validation and top influential source demos in normalized policy input space"></canvas>
+      </section>
+      <section class="panel coverage-chart">
+        <div class="pane-head"><h2>Learned FiLM conditioning</h2><span id="film-proxy-feature-dim">256 values</span></div>
+        <canvas id="film-proxy-features" role="img" aria-label="Single-proxy held-out validation and top influential source demos in learned FiLM conditioning space"></canvas>
+      </section>
+    </div>
+    <p id="film-proxy-note" class="coverage-note" hidden>Click a held-out validation demo to inspect its Top X% influential source demos.</p>
+    <div id="film-proxy-metrics" class="panel film-proxy-metrics" hidden></div>
+  </section>
+</section>
+<section id="behavior-graph" class="workspace-section" aria-labelledby="bg-title" hidden>
+  <div class="heading"><div><h1 id="bg-title">Behavior Graph</h1><p id="bg-summary"></p></div></div>
+  <div class="selectors bg-selectors" aria-label="Behavior graph filters">
+    <label>Dataset<select id="bg-dataset"></select></label>
+    <label id="bg-basket-label" hidden>Basket<select id="bg-basket"></select></label>
+    <label>Target task<select id="bg-target"></select></label>
+    <label>Data model<select id="bg-model"></select></label>
+    <label id="bg-case-label">Training case<select id="bg-case"></select></label>
+  </div>
+  <div id="bg-status-panel" class="panel bg-status">
+    <p id="bg-status" role="status">Loading behavior graphs…</p>
+    <button id="bg-build" type="button" hidden>Build graphs for this task</button>
+  </div>
+  <div id="bg-content" hidden>
+    <div class="panel bg-graph">
+      <div class="pane-head">
+        <h2>Rollout paths</h2>
+        <label><input type="checkbox" id="bg-branches"> Show rare branches</label>
+      </div>
+      <div id="bg-graph-scroll" class="bg-graph-scroll" tabindex="0" aria-label="Scrollable behavior graph">
+        <div id="bg-tree" class="bg-tree"></div>
+      </div>
+    </div>
+    <section class="bg-selection" aria-labelledby="bg-selection-title">
+      <div class="pane-head">
+        <h2 id="bg-selection-title"></h2>
+        <span id="bg-episode"></span>
+      </div>
+      <div id="bg-replays" class="bg-replays"></div>
+      <div id="bg-transport" class="bg-transport">
+        <div class="bg-timebar">
+          <div id="bg-segment-highlight"></div>
+          <input type="range" id="bg-time" min="0" max="0" step="0.01" value="0" aria-label="Replay time">
+        </div>
+        <div class="bg-playback">
+          <button type="button" id="bg-play">Play</button>
+          <span id="bg-clock"></span>
+          <label id="bg-loop-label"><input type="checkbox" id="bg-loop"> Loop segment</label>
+          <span id="bg-segment"></span>
+          <span id="bg-media-status" role="status"></span>
+        </div>
+      </div>
+      <div id="bg-thumbnails" class="bg-thumbnails" aria-label="Rollouts for selected node"></div>
+      <div class="bg-paging">
+        <button type="button" id="bg-previous" aria-label="Previous rollout">←</button>
+        <span id="bg-position"></span>
+        <button type="button" id="bg-next" aria-label="Next rollout">→</button>
+      </div>
+    </section>
+  </div>
+</section>
+</main>
+<dialog id="dialog"><div class="lib-head"><h2 id="dialogTitle">Run details</h2><button id="close" aria-label="Close run details">×</button></div><dl id="metadata"></dl></dialog>
+<dialog id="rollout-evaluation-help" aria-labelledby="rollout-evaluation-help-title">
+  <div class="lib-head">
+    <h2 id="rollout-evaluation-help-title">About rollout evaluation</h2>
+    <form method="dialog"><button type="submit" aria-label="Close rollout evaluation help">×</button></form>
+  </div>
+  <dl>
+    <dt>Original TUCO split</dt>
+    <dd>TUCO splits the 300 RoboMimic Square MH demos by quality tier into 48 training anchors, 12 held-out validation demos, and 240 source candidates, with no pose exclusions. All three evaluations use the original CUPID low-dimensional diffusion base policies for seeds 0–2, evaluated with EMA weights after training on each seed’s 48 anchors.</dd>
+    <dt>Recorded TUCO rollouts</dt>
+    <dd>The original saved evaluation episodes use 100 native simulator resets per seed.</dd>
+    <dt>Gap-balanced poses</dt>
+    <dd>Each seed runs 12 rollouts in each of six regions, for 72 rollouts per seed. The regions combine two nut Y bands (inside or outside the 0.15–0.20 m gap) with three heading bands (−150° to −120°, 60° to 90°, or outside both gaps). All data modes and seeds use the same reset poses and gap boundaries from the combined position and heading split.</dd>
+    <dt>Reading gap-balanced results</dt>
+    <dd>Compare failure rates by region to see where the policy struggles. The overall rate gives each region equal weight once the evaluation is complete.</dd>
+    <dt>Uniform poses</dt>
+    <dd>Use this mode to estimate the overall success rate for uniformly sampled nut positions and headings across the reset range.</dd>
+  </dl>
+</dialog>
+<dialog id="mix-counts-help" aria-labelledby="mix-counts-help-title">
+  <div class="lib-head">
+    <h2 id="mix-counts-help-title">Reading the selected demo counts</h2>
+    <form method="dialog"><button type="submit" aria-label="Close selected demo counts help">×</button></form>
+  </div>
+  <dl>
+    <dt>In either gap · In both</dt>
+    <dd>These counts describe the starting poses of the selected source demos. “In either gap” includes demos whose initial Y or heading falls in a gap, including demos in both. “In both” counts only demos whose initial Y and heading both fall in their respective gaps.</dd>
+    <dt>Better · Okay · Worse</dt>
+    <dd>These counts cover the full selection budget by recorded quality label. The displayed means are rounded to one decimal.</dd>
+    <dt>Example with TUCO +25</dt>
+    <dd>TUCO selected 25 demos for each of three seeds. Across those three lists, 40 selections were in at least one gap and 2 were in both. Dividing by three gives 13.3 and 0.7 per seed. The 75 selections included 10 Better, 26 Okay, and 39 Worse, which average to 3.3, 8.7, and 13.0 per seed.</dd>
+  </dl>
+</dialog>
+<dialog id="grasp-split-help" aria-labelledby="grasp-split-help-title">
+  <div class="lib-head">
+    <h2 id="grasp-split-help-title">Object-centric (pos &amp; ori hole++)</h2>
+    <form method="dialog"><button type="submit" aria-label="Close object-centric split help">×</button></form>
+  </div>
+  <dl>
+    <dt>3D position hole</dt>
+    <dd>The position offsets point from the end effector to the nut along the gripper axes. Fit a full-covariance Gaussian to all 300 initial offsets. Its mean is (−0.02475, −0.16365, 0.11843) m. The center-prioritized ellipsoid has a squared Mahalanobis cutoff of 4.5105. The 56 demos beyond it are in the position tail. <a href="/square-grasp-split.json">View the split and covariance</a></dd>
+    <dt>Heading holes</dt>
+    <dd>Heading is the signed turn in the table plane from the end-effector +X axis to the nut’s X axis in either direction. Gripper headings 180° apart are equivalent, and positive angles turn counterclockwise when viewed from above. Exclude [−90°, −60°) and [30°, 60°) from the target.</dd>
+    <dt>How the 48 targets are chosen</dt>
+    <dd>Use successful demos labeled Better. Take the five closest to the Gaussian center in each allowed 15° band. Fill the remaining eight slots with the nearest available demos, up to seven per band. This keeps 5–7 in each allowed band. The remaining 252 demos form the source pool.</dd>
+  </dl>
+</dialog>
+<dialog id="film-help" aria-labelledby="film-help-title">
+  <div class="lib-head">
+    <h2 id="film-help-title">Understanding FiLM visualization</h2>
+    <form method="dialog"><button type="submit" aria-label="Close FiLM help">×</button></form>
+  </div>
+  <div class="film-help-body">
+    <p><strong>FiLM</strong> stands for feature-wise linear modulation. It lets the observation and diffusion step guide how the U-Net denoises an action sequence. The block multiplies each action-feature channel by a learned scale and adds a learned bias, using the same coefficients at every position in that channel.</p>
+    <figure class="film-flow">
+      <figcaption>Where the two plots come from</figcaption>
+      <div class="film-flow-steps">
+        <div class="film-flow-node film-flow-plot">
+          <strong>Normalized policy input</strong>
+          <span>Rescale and flatten two observation frames into 46 values.</span>
+        </div>
+        <span class="film-flow-arrow" aria-hidden="true">→</span>
+        <div class="film-flow-node">
+          <strong>Global condition</strong>
+          <span>Concatenate the input with the encoded diffusion step. The plots fix this step at 50.</span>
+        </div>
+        <span class="film-flow-arrow" aria-hidden="true">→</span>
+        <div class="film-flow-node film-flow-plot">
+          <strong>Learned FiLM conditioning</strong>
+          <span>The final middle block’s conditioning layer produces 128 scales and 128 biases.</span>
+        </div>
+      </div>
+      <p class="film-flow-apply"><span aria-hidden="true">↓</span> Scales and biases act in the final middle block</p>
+      <div class="film-action-path" aria-label="Action denoising path" role="group">
+        <span>Noisy action sequence</span><span aria-hidden="true">→</span>
+        <span>U-Net down path</span><span aria-hidden="true">→</span>
+        <strong>Middle blocks</strong><span aria-hidden="true">→</span>
+        <span>U-Net up path</span><span aria-hidden="true">→</span>
+        <span>Denoising prediction</span>
+      </div>
+    </figure>
+    <p>Each observation frame has 23 values for object state, end-effector position and orientation, and gripper joint positions. At reset, the policy’s two-frame window contains two copies of the first observation.</p>
+    <p>Each panel projects its own vectors using UMAP or t-SNE. Nearby points on the left suggest similar normalized reset observations. Nearby points on the right suggest the selected checkpoint applies similar scales and biases at diffusion step 50.</p>
+  </div>
+</dialog>
+<template id="metaworld-influence-notes">
+  <ul class="metric-notes">
+    <li><strong>Negative</strong> means slightly increasing the trajectory’s weight is estimated to <strong>lower target loss</strong>.</li>
+    <li><strong>Positive</strong> means increasing its weight is estimated to <strong>raise target loss</strong>.</li>
+    <li><strong>Near zero</strong> means little estimated first-order effect.</li>
+  </ul>
+</template>
+<script src="/plots.js"></script><script src="/influence-heatmap.js"></script><script src="/viewer.js"></script><script src="/replays.js"></script><script src="/coverage.js"></script><script src="/film.js"></script><script src="/multitask.js"></script><script src="/door-open-coverage.js"></script><script src="/fp-coverage.js"></script><script src="/behavior-graph.js"></script></body></html>

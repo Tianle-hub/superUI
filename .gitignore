@@ -1,0 +1,12 @@
+# Local replay videos and generated datasets
+rollout-replays/
+*.mp4
+*.h5
+*.hdf5
+*.npy
+*.npz
+
+# Python caches and backup files
+__pycache__/
+*.pyc
+*.orig
